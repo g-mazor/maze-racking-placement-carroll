@@ -29,6 +29,15 @@
   .sku-photo img{width:96px;height:96px;border-radius:6px;border:1px solid #DDD;object-fit:contain;background:#FFF;display:block}
   .sku-photo-note{display:none}
   .card-head .live-stock{margin-top:6px}
+  /* Carroll stock, filled in automatically. Added 29 Nov 2026. */
+  .carroll-stock{margin-top:6px;font-size:13px}
+  .cs-loading{font-size:12px;color:#AAA}
+  .cs-qty{display:inline-block;font-size:17px;font-weight:800;color:#1E8449;background:#EAF7EE;border:1px solid #BEE3C8;border-radius:6px;padding:3px 9px}
+  .cs-qty-low{color:#A32D2D;background:#FDEDEC;border-color:#F0B8B2}
+  .cs-unit{font-size:11px;font-weight:600;color:#777;margin-left:5px}
+  .cs-warn{display:block;margin-top:4px;font-size:12px;font-weight:700;color:#A32D2D}
+  .cs-warn .confirm-count-btn{margin-left:6px;vertical-align:middle}
+  .other-wh-btn{background:none;border:none;color:#888;font-size:11px;text-decoration:underline;padding:4px 0;cursor:pointer}
   .live-stock-carroll{display:inline-block;font-size:13px;font-weight:700;color:#C0392B;background:#EAF7EE;border:1px solid #BEE3C8;border-radius:6px;padding:4px 8px;margin-right:6px;margin-bottom:4px}
   .live-stock-others{font-size:11px;color:#777;display:flex;flex-wrap:wrap;gap:6px}
   .live-stock-qld{background:#FFF3CD;border:1px solid #F0D98C;border-radius:6px;padding:3px 8px;color:#7A5B00}
@@ -491,6 +500,7 @@ function renderResults(query) {
   }
   el.innerHTML = all.map(skuCardHtml).join('');
   loadVisibleSkuPhotos();
+  loadVisibleCarrollStock();
 }
 
 // One SKU's full card: where it is, its pick bay, and the buttons that go
@@ -515,6 +525,7 @@ function showSkuFromScan(sku, backCode) {
       'onclick="closeSkuFromScan()">\u2190 Back to ' + (SCAN_BACK_CODE || 'the scan') + '</button>' +
     skuCardHtml(sku);
   loadVisibleSkuPhotos();
+  loadVisibleCarrollStock();
 }
 
 function closeSkuFromScan() {
@@ -563,6 +574,9 @@ function skuCardHtml(sku) {
         + ((QTY[pickFaceLoc] != null && QTY[pickFaceLoc] <= 0) ? replenishFromHtml_(sku, pickFaceLoc) : '')
         + '</div>'
       : '';
+    // Where a low-stock warning should send the picker to count: the pick
+    // bay if one is set, otherwise wherever the SKU is first held.
+    var countLoc = pickFaceLoc || (locs.length ? locs[0] : '');
     // Photo and live stock sit at the top beside the SKU, not under the
     // locations: a picker checking a code wants to see the product and its
     // stock straight away, without scrolling past the bay list. Moved
@@ -573,8 +587,11 @@ function skuCardHtml(sku) {
         '<div class="card-head">' +
           '<div class="sku">' + sku + '</div>' +
           '<div class="desc">' + (v ? v[4] : '') + '</div>' +
+          // Carroll stock fills itself in; the picker no longer taps for it.
+          '<div class="carroll-stock" data-stock-sku="' + sku + '"' +
+            (countLoc ? ' data-count-loc="' + countLoc + '"' : '') + '></div>' +
           '<div class="live-stock" data-sku="' + sku + '">' +
-          '<button type="button" class="live-stock-btn" data-sku="' + sku + '">\ud83d\udce1 Check live stock</button>' +
+          '<button type="button" class="other-wh-btn live-stock-btn" data-sku="' + sku + '">Other warehouses</button>' +
           '</div>' +
         '</div>' +
       '</div>' +
@@ -620,6 +637,65 @@ function loadVisibleSkuPhotos() {
     });
   }).catch(function() {
     // No photo is not worth an error message on a picking screen.
+  });
+}
+
+// Carroll stock on every card, without anyone tapping a button. The server
+// keeps the whole warehouse cached, so a page of cards costs one request
+// however many results are on it. Added 29 Nov 2026.
+var CARROLL_STOCK = {};
+var CS_LOW = 10;
+
+function paintCarrollStock_(box, sku) {
+  var s = CARROLL_STOCK[sku];
+  if (!s) { box.innerHTML = ''; return; }
+  if (!s.found) {
+    box.innerHTML = '<span class="cs-qty cs-qty-low">0</span><span class="cs-unit">at Carroll</span>' +
+      '<span class="cs-warn">⚠️ None at Carroll</span>';
+    return;
+  }
+  var low = s.qtyOnHand < CS_LOW;
+  var html = '<span class="cs-qty' + (low ? ' cs-qty-low' : '') + '">' + s.qtyOnHand + '</span>' +
+    '<span class="cs-unit">at Carroll' +
+    (s.allocated ? ' · ' + s.available + ' free, ' + s.allocated + ' allocated' : '') +
+    '</span>';
+  if (low) {
+    var loc = box.getAttribute('data-count-loc');
+    html += '<span class="cs-warn">⚠️ Under ' + CS_LOW + ' left -- please confirm the count' +
+      (loc ? '<button type="button" class="confirm-count-btn" data-sku="' + sku + '" data-loc="' + loc + '">🔢 Confirm count</button>' : '') +
+      '</span>';
+  }
+  box.innerHTML = html;
+}
+
+function loadVisibleCarrollStock() {
+  var boxes = Array.prototype.slice.call(document.querySelectorAll('[data-stock-sku]'));
+  if (!boxes.length) return;
+  var wanted = [];
+  boxes.forEach(function(box) {
+    var sku = box.getAttribute('data-stock-sku');
+    if (CARROLL_STOCK[sku] !== undefined) paintCarrollStock_(box, sku);
+    else {
+      box.innerHTML = '<span class="cs-loading">Checking Carroll stock...</span>';
+      if (wanted.indexOf(sku) < 0) wanted.push(sku);
+    }
+  });
+  if (!wanted.length) return;
+  jsonpFetchStock('carrollstock=1&codes=' + encodeURIComponent(wanted.join(','))).then(function(data) {
+    var stock = (data && data.stock) || {};
+    if (data && data.lowThreshold) CS_LOW = data.lowThreshold;
+    wanted.forEach(function(sku) {
+      CARROLL_STOCK[sku] = stock[sku] || null;
+      Array.prototype.slice.call(document.querySelectorAll('[data-stock-sku="' + sku + '"]'))
+        .forEach(function(box) { paintCarrollStock_(box, sku); });
+    });
+  }).catch(function() {
+    wanted.forEach(function(sku) {
+      Array.prototype.slice.call(document.querySelectorAll('[data-stock-sku="' + sku + '"]'))
+        .forEach(function(box) {
+          box.innerHTML = '<span class="cs-loading">Carroll stock unavailable</span>';
+        });
+    });
   });
 }
 
