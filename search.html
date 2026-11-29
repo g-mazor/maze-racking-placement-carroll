@@ -430,6 +430,7 @@ function loadData() {
     if (currentTab === 'picklist') renderPicklistTab();
     loadPickFaces();
     startFreshnessWatch();
+    startBulkLoads();
   };
   script.onerror = function() {
     if (done) return;
@@ -618,10 +619,19 @@ function paintSkuPhoto_(box, sku, url) {
 function loadVisibleSkuPhotos() {
   var boxes = Array.prototype.slice.call(document.querySelectorAll('[data-photo-sku]'));
   if (!boxes.length) return;
+  if (bulkPhotosLoaded) {
+    boxes.forEach(function(box) {
+      var sku = box.getAttribute('data-photo-sku');
+      paintSkuPhoto_(box, sku, SKU_IMAGE_URLS[bulkKey_(sku)] || '');
+    });
+    return;
+  }
+  // The bulk pull has not landed. Ask for just what is on screen rather
+  // than leaving the cards blank; the bulk load repaints when it arrives.
   var wanted = [];
   boxes.forEach(function(box) {
     var sku = box.getAttribute('data-photo-sku');
-    if (SKU_IMAGE_URLS[sku] !== undefined) paintSkuPhoto_(box, sku, SKU_IMAGE_URLS[sku]);
+    if (SKU_IMAGE_URLS[bulkKey_(sku)] !== undefined) paintSkuPhoto_(box, sku, SKU_IMAGE_URLS[bulkKey_(sku)]);
     else if (wanted.indexOf(sku) < 0) wanted.push(sku);
   });
   if (!wanted.length) return;
@@ -629,9 +639,7 @@ function loadVisibleSkuPhotos() {
     var images = (data && data.images) || {};
     wanted.forEach(function(sku) {
       var url = images[sku] || '';
-      SKU_IMAGE_URLS[sku] = url;
-      // querySelectorAll, not querySelector: the same SKU can be on screen
-      // twice, once in the result list and once in the scan panel.
+      SKU_IMAGE_URLS[bulkKey_(sku)] = url;
       Array.prototype.slice.call(document.querySelectorAll('[data-photo-sku="' + sku + '"]'))
         .forEach(function(box) { paintSkuPhoto_(box, sku, url); });
     });
@@ -640,15 +648,75 @@ function loadVisibleSkuPhotos() {
   });
 }
 
-// Carroll stock on every card, without anyone tapping a button. The server
-// keeps the whole warehouse cached, so a page of cards costs one request
-// however many results are on it. Added 29 Nov 2026.
+// Carroll stock and product photos on every card, without anyone tapping a
+// button and without a request per search.
+//
+// Apps Script serialises executions per account, so every picker queues
+// behind every other picker: six at once measured 4 to 7 seconds a call
+// against 2 seconds alone, and it gets worse linearly. With ten pickers a
+// request per search would not be usable however fast the endpoint is.
+//
+// So both maps are pulled once when the app opens -- 22KB of stock and
+// about 67KB of photo URLs -- and refreshed quietly in the background.
+// Searching then reads memory and costs nothing. Added 29 Nov 2026.
 var CARROLL_STOCK = {};
 var CS_LOW = 10;
+var BULK_REFRESH_MS = 300000;          // re-pull stock every 5 minutes
+var bulkStockLoaded = false;
+var bulkPhotosLoaded = false;
+
+// Codes are keyed uppercase server-side, because the catalogue is not
+// consistently cased and a picker's typed code may not match the key.
+function bulkKey_(sku) { return String(sku).toUpperCase(); }
+
+function loadAllCarrollStock(isRefresh) {
+  return jsonpFetchStock('carrollstockall=1').then(function(data) {
+    if (!data || !data.stock) return false;
+    if (data.lowThreshold) CS_LOW = data.lowThreshold;
+    var s = data.stock;
+    CARROLL_STOCK = {};
+    Object.keys(s).forEach(function(code) {
+      CARROLL_STOCK[code] = {found: true, qtyOnHand: s[code][0],
+                             available: s[code][1], allocated: s[code][2]};
+    });
+    bulkStockLoaded = true;
+    if (isRefresh) repaintVisibleStock_();
+    return true;
+  }).catch(function() { return false; });
+}
+
+function loadAllSkuPhotos() {
+  return jsonpFetchStock('skuimagesall=1').then(function(data) {
+    if (!data || !data.images) return false;
+    SKU_IMAGE_URLS = data.images;
+    bulkPhotosLoaded = true;
+    return true;
+  }).catch(function() { return false; });
+}
+
+function repaintVisibleStock_() {
+  Array.prototype.slice.call(document.querySelectorAll('[data-stock-sku]'))
+    .forEach(function(box) { paintCarrollStock_(box, box.getAttribute('data-stock-sku')); });
+}
+
+// Pull both up front, then keep stock current in the background. Photos
+// change rarely enough that one pull per session is plenty.
+function startBulkLoads() {
+  loadAllCarrollStock(false).then(function(ok) { if (ok) repaintVisibleStock_(); });
+  loadAllSkuPhotos().then(function(ok) { if (ok) loadVisibleSkuPhotos(); });
+  setInterval(function() {
+    if (document.hidden) return;
+    loadAllCarrollStock(true);
+  }, BULK_REFRESH_MS);
+}
 
 function paintCarrollStock_(box, sku) {
-  var s = CARROLL_STOCK[sku];
-  if (!s) { box.innerHTML = ''; return; }
+  if (!bulkStockLoaded) {
+    box.innerHTML = '<span class="cs-loading">Checking Carroll stock...</span>';
+    return;
+  }
+  // Loaded, and this code is not in the map: Carroll holds none of it.
+  var s = CARROLL_STOCK[bulkKey_(sku)] || {found: false};
   if (!s.found) {
     box.innerHTML = '<span class="cs-qty cs-qty-low">0</span><span class="cs-unit">at Carroll</span>' +
       '<span class="cs-warn">⚠️ None at Carroll</span>';
@@ -669,34 +737,10 @@ function paintCarrollStock_(box, sku) {
 }
 
 function loadVisibleCarrollStock() {
-  var boxes = Array.prototype.slice.call(document.querySelectorAll('[data-stock-sku]'));
-  if (!boxes.length) return;
-  var wanted = [];
-  boxes.forEach(function(box) {
-    var sku = box.getAttribute('data-stock-sku');
-    if (CARROLL_STOCK[sku] !== undefined) paintCarrollStock_(box, sku);
-    else {
-      box.innerHTML = '<span class="cs-loading">Checking Carroll stock...</span>';
-      if (wanted.indexOf(sku) < 0) wanted.push(sku);
-    }
-  });
-  if (!wanted.length) return;
-  jsonpFetchStock('carrollstock=1&codes=' + encodeURIComponent(wanted.join(','))).then(function(data) {
-    var stock = (data && data.stock) || {};
-    if (data && data.lowThreshold) CS_LOW = data.lowThreshold;
-    wanted.forEach(function(sku) {
-      CARROLL_STOCK[sku] = stock[sku] || null;
-      Array.prototype.slice.call(document.querySelectorAll('[data-stock-sku="' + sku + '"]'))
-        .forEach(function(box) { paintCarrollStock_(box, sku); });
-    });
-  }).catch(function() {
-    wanted.forEach(function(sku) {
-      Array.prototype.slice.call(document.querySelectorAll('[data-stock-sku="' + sku + '"]'))
-        .forEach(function(box) {
-          box.innerHTML = '<span class="cs-loading">Carroll stock unavailable</span>';
-        });
-    });
-  });
+  // Everything is already in memory once the bulk pull has landed, so this
+  // is just a repaint. Before it lands, the boxes show "checking" and the
+  // bulk load repaints them when it arrives.
+  repaintVisibleStock_();
 }
 
 

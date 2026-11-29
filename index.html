@@ -3017,9 +3017,9 @@ function carrollStockBoxHtml(sku,boxId){
   return '<div id="'+boxId+'" data-stock-sku="'+sku+'" style="margin:3px 0;font-size:11px;color:#AAA">Checking Carroll stock...</div>';
 }
 function paintCarrollStock_(box,sku){
-  var s=CARROLL_STOCK[sku];
-  if(s===undefined){box.innerHTML='';return;}
-  if(!s||!s.found){
+  if(!bulkStockLoaded){box.innerHTML='<span style="color:#AAA">Checking Carroll stock...</span>';return;}
+  var s=CARROLL_STOCK[bulkKey_(sku)]||{found:false};
+  if(!s.found){
     box.innerHTML='<span style="color:#FF8A80;font-weight:700">⚠️ None at Carroll</span>';
     return;
   }
@@ -3028,19 +3028,32 @@ function paintCarrollStock_(box,sku){
     '<span style="color:#BBB"> at Carroll'+(s.allocated?' · '+s.available+' free, '+s.allocated+' allocated':'')+'</span>'+
     (low?'<div style="color:#FF8A80;font-weight:700">⚠️ Under '+CS_LOW+' left -- confirm the count</div>':'');
 }
+// The whole warehouse is pulled once and held in memory -- 22KB -- rather
+// than a request each time a tooltip opens. Apps Script serialises
+// executions per account, so per-tooltip requests queue behind whatever the
+// pickers are doing. Refreshed in the background every five minutes.
+var bulkStockLoaded=false;
+var BULK_REFRESH_MS=300000;
+function bulkKey_(sku){return String(sku).toUpperCase();}
+function loadAllCarrollStock(){
+  return jsonpFetch(apiUrl('carrollstockall=1')).then(function(d){
+    if(!d||!d.stock)return false;
+    if(d.lowThreshold)CS_LOW=d.lowThreshold;
+    var s=d.stock;CARROLL_STOCK={};
+    Object.keys(s).forEach(function(code){
+      CARROLL_STOCK[code]={found:true,qtyOnHand:s[code][0],available:s[code][1],allocated:s[code][2]};
+    });
+    bulkStockLoaded=true;
+    Array.prototype.slice.call(document.querySelectorAll('[data-stock-sku]'))
+      .forEach(function(b){paintCarrollStock_(b,b.getAttribute('data-stock-sku'));});
+    return true;
+  }).catch(function(){return false;});
+}
 function loadCarrollStock(sku,boxId){
   var box=document.getElementById(boxId);
   if(!box)return;
-  if(CARROLL_STOCK[sku]!==undefined){paintCarrollStock_(box,sku);return;}
-  jsonpFetch(apiUrl('carrollstock=1&codes='+encodeURIComponent(sku))).then(function(d){
-    if(d&&d.lowThreshold)CS_LOW=d.lowThreshold;
-    CARROLL_STOCK[sku]=(d&&d.stock&&d.stock[sku])?d.stock[sku]:null;
-    if(!box.parentNode||box.getAttribute('data-stock-sku')!==sku)return;
-    paintCarrollStock_(box,sku);
-  }).catch(function(){
-    if(!box.parentNode||box.getAttribute('data-stock-sku')!==sku)return;
-    box.innerHTML='<span style="color:#999">Carroll stock unavailable</span>';
-  });
+  paintCarrollStock_(box,sku);
+  if(!bulkStockLoaded)loadAllCarrollStock();
 }
 // Fills a photo box once the URL is known. Resolved URLs are remembered for
 // the life of the page, so reopening the same pallet card costs nothing.
@@ -6680,6 +6693,8 @@ function fetchAllWarehousesStockValue(){
   },SYNC_POLL_MS);
   document.addEventListener('visibilitychange',function(){if(!document.hidden){noteInteraction();pollSync(false);}});
   setInterval(checkForPickListUpdate,5000);
+  loadAllCarrollStock();
+  setInterval(function(){if(!document.hidden)loadAllCarrollStock();},BULK_REFRESH_MS);
 })();
 
 </script>
