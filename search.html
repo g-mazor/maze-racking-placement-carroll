@@ -19,11 +19,16 @@
   .live-stock{margin-top:8px}
   .live-stock-btn{background:#EAF6EE;color:#1E8449;border:1px solid #BEE3C8;border-radius:6px;padding:6px 10px;font-size:12px;font-weight:600;cursor:pointer}
   .live-stock-loading{font-size:12px;color:#888}
-  /* Product photo, taken from Unleashed. Added 29 Nov 2026. */
-  .sku-photo{margin:8px 0 4px}
-  .sku-photo img{max-height:120px;max-width:160px;border-radius:6px;border:1px solid #DDD;object-fit:contain;background:#FFF;display:block}
-  .sku-photo-note{font-size:10px;color:#AAA;margin-top:3px}
-  .sku-photo-note a{color:#999}
+  /* Product photo, taken from Unleashed. Added 29 Nov 2026.
+     Sits at the top of the card beside the SKU, with the live stock button,
+     so a picker sees the product and its stock without scrolling. */
+  .card-top{display:flex;gap:10px;align-items:flex-start}
+  .card-head{flex:1;min-width:0}
+  .sku-photo{flex:0 0 auto;width:96px}
+  .sku-photo:empty{display:none}
+  .sku-photo img{width:96px;height:96px;border-radius:6px;border:1px solid #DDD;object-fit:contain;background:#FFF;display:block}
+  .sku-photo-note{display:none}
+  .card-head .live-stock{margin-top:6px}
   .live-stock-carroll{display:inline-block;font-size:13px;font-weight:700;color:#C0392B;background:#EAF7EE;border:1px solid #BEE3C8;border-radius:6px;padding:4px 8px;margin-right:6px;margin-bottom:4px}
   .live-stock-others{font-size:11px;color:#777;display:flex;flex-wrap:wrap;gap:6px}
   .live-stock-qld{background:#FFF3CD;border:1px solid #F0D98C;border-radius:6px;padding:3px 8px;color:#7A5B00}
@@ -558,11 +563,22 @@ function skuCardHtml(sku) {
         + ((QTY[pickFaceLoc] != null && QTY[pickFaceLoc] <= 0) ? replenishFromHtml_(sku, pickFaceLoc) : '')
         + '</div>'
       : '';
-    return '<div class="card"><div class="sku">' + sku + '</div><div class="desc">' + (v ? v[4] : '') + '</div>' + locsHtml + pickFaceHtml +
-      '<div class="sku-photo" data-photo-sku="' + sku + '"></div>' +
-      '<div class="live-stock" data-sku="' + sku + '">' +
-      '<button type="button" class="live-stock-btn" data-sku="' + sku + '">\ud83d\udce1 Check live stock</button>' +
-      '</div></div>';
+    // Photo and live stock sit at the top beside the SKU, not under the
+    // locations: a picker checking a code wants to see the product and its
+    // stock straight away, without scrolling past the bay list. Moved
+    // 29 Nov 2026.
+    return '<div class="card">' +
+      '<div class="card-top">' +
+        '<div class="sku-photo" data-photo-sku="' + sku + '"></div>' +
+        '<div class="card-head">' +
+          '<div class="sku">' + sku + '</div>' +
+          '<div class="desc">' + (v ? v[4] : '') + '</div>' +
+          '<div class="live-stock" data-sku="' + sku + '">' +
+          '<button type="button" class="live-stock-btn" data-sku="' + sku + '">\ud83d\udce1 Check live stock</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>' +
+      locsHtml + pickFaceHtml + '</div>';
 }
 
 // Product photos, taken from Unleashed rather than guessed from the web.
