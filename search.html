@@ -19,6 +19,11 @@
   .live-stock{margin-top:8px}
   .live-stock-btn{background:#EAF6EE;color:#1E8449;border:1px solid #BEE3C8;border-radius:6px;padding:6px 10px;font-size:12px;font-weight:600;cursor:pointer}
   .live-stock-loading{font-size:12px;color:#888}
+  /* Product photo, taken from Unleashed. Added 29 Nov 2026. */
+  .sku-photo{margin:8px 0 4px}
+  .sku-photo img{max-height:120px;max-width:160px;border-radius:6px;border:1px solid #DDD;object-fit:contain;background:#FFF;display:block}
+  .sku-photo-note{font-size:10px;color:#AAA;margin-top:3px}
+  .sku-photo-note a{color:#999}
   .live-stock-carroll{display:inline-block;font-size:13px;font-weight:700;color:#C0392B;background:#EAF7EE;border:1px solid #BEE3C8;border-radius:6px;padding:4px 8px;margin-right:6px;margin-bottom:4px}
   .live-stock-others{font-size:11px;color:#777;display:flex;flex-wrap:wrap;gap:6px}
   .live-stock-qld{background:#FFF3CD;border:1px solid #F0D98C;border-radius:6px;padding:3px 8px;color:#7A5B00}
@@ -480,6 +485,7 @@ function renderResults(query) {
     return;
   }
   el.innerHTML = all.map(skuCardHtml).join('');
+  loadVisibleSkuPhotos();
 }
 
 // One SKU's full card: where it is, its pick bay, and the buttons that go
@@ -503,6 +509,7 @@ function showSkuFromScan(sku, backCode) {
     '<button type="button" class="mark-btn" style="width:100%;padding:9px;margin-bottom:8px;background:#EEE;color:#333" ' +
       'onclick="closeSkuFromScan()">\u2190 Back to ' + (SCAN_BACK_CODE || 'the scan') + '</button>' +
     skuCardHtml(sku);
+  loadVisibleSkuPhotos();
 }
 
 function closeSkuFromScan() {
@@ -552,9 +559,52 @@ function skuCardHtml(sku) {
         + '</div>'
       : '';
     return '<div class="card"><div class="sku">' + sku + '</div><div class="desc">' + (v ? v[4] : '') + '</div>' + locsHtml + pickFaceHtml +
+      '<div class="sku-photo" data-photo-sku="' + sku + '"></div>' +
       '<div class="live-stock" data-sku="' + sku + '">' +
       '<button type="button" class="live-stock-btn" data-sku="' + sku + '">\ud83d\udce1 Check live stock</button>' +
       '</div></div>';
+}
+
+// Product photos, taken from Unleashed rather than guessed from the web.
+// Added 29 Nov 2026. One batch call covers a whole page of results; the
+// batch endpoint reads the cached sheet only, so rendering a search stays
+// fast no matter how many cards are on screen.
+var SKU_IMAGE_URLS = {};
+
+function paintSkuPhoto_(box, sku, url) {
+  if (!url) { box.innerHTML = ''; return; }
+  box.innerHTML = '<a href="' + url + '" target="_blank" rel="noopener">' +
+    '<img src="' + url + '" alt="' + sku + '"></a>' +
+    '<div class="sku-photo-note">Photo from Unleashed</div>';
+  var im = box.querySelector('img');
+  if (im) im.onerror = function() { box.innerHTML = ''; };
+}
+
+// Fills every photo box currently on the page. Codes already resolved are
+// painted straight away; the rest go out as one request.
+function loadVisibleSkuPhotos() {
+  var boxes = Array.prototype.slice.call(document.querySelectorAll('[data-photo-sku]'));
+  if (!boxes.length) return;
+  var wanted = [];
+  boxes.forEach(function(box) {
+    var sku = box.getAttribute('data-photo-sku');
+    if (SKU_IMAGE_URLS[sku] !== undefined) paintSkuPhoto_(box, sku, SKU_IMAGE_URLS[sku]);
+    else if (wanted.indexOf(sku) < 0) wanted.push(sku);
+  });
+  if (!wanted.length) return;
+  jsonpFetchStock('skuimages=1&codes=' + encodeURIComponent(wanted.join(','))).then(function(data) {
+    var images = (data && data.images) || {};
+    wanted.forEach(function(sku) {
+      var url = images[sku] || '';
+      SKU_IMAGE_URLS[sku] = url;
+      // querySelectorAll, not querySelector: the same SKU can be on screen
+      // twice, once in the result list and once in the scan panel.
+      Array.prototype.slice.call(document.querySelectorAll('[data-photo-sku="' + sku + '"]'))
+        .forEach(function(box) { paintSkuPhoto_(box, sku, url); });
+    });
+  }).catch(function() {
+    // No photo is not worth an error message on a picking screen.
+  });
 }
 
 

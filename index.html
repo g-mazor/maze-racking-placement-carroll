@@ -2980,6 +2980,49 @@ function bestPhotoUrl(sku,desc,grp){
         encodeURIComponent(sku+' '+desc+' australia');
   return 'https://www.google.com/search?q='+q+'&tbm=isch';
 }
+// Product photos come from Unleashed, which already holds the right image on
+// every product record. The Google image search above is kept only as the
+// fallback for a product that has no image loaded in Unleashed yet.
+// Added 29 Nov 2026.
+var SKU_IMAGE_URLS={};
+function skuPhotoBoxHtml(sku,boxId){
+  return '<div id="'+boxId+'" class="img-panel" data-sku="'+sku+'"></div>';
+}
+function paintSkuPhoto_(box,sku,url,fallbackUrl){
+  if(!url){
+    box.innerHTML='<a href="'+fallbackUrl+'" target="_blank" rel="noopener" class="img-note" style="text-decoration:underline">No photo in Unleashed -- search the web</a>';
+    return;
+  }
+  box.innerHTML='<a href="'+url+'" target="_blank" rel="noopener">'+
+    '<img src="'+url+'" alt="'+sku+'"></a>'+
+    '<div class="img-note">Photo from Unleashed</div>';
+  var im=box.querySelector('img');
+  if(im){
+    im.onerror=function(){
+      box.innerHTML='<a href="'+fallbackUrl+'" target="_blank" rel="noopener" class="img-note" style="text-decoration:underline">Photo would not load -- search the web</a>';
+    };
+  }
+}
+// Fills a photo box once the URL is known. Resolved URLs are remembered for
+// the life of the page, so reopening the same pallet card costs nothing.
+function loadSkuPhoto(sku,boxId){
+  var box=document.getElementById(boxId);
+  if(!box)return;
+  var fallbackUrl=bestPhotoUrl(sku,(DATA.d[sku]||[])[4]||'',(DATA.d[sku]||[])[5]||'');
+  if(SKU_IMAGE_URLS[sku]!==undefined){paintSkuPhoto_(box,sku,SKU_IMAGE_URLS[sku],fallbackUrl);return;}
+  box.innerHTML='<div class="img-note">Loading photo...</div>';
+  jsonpFetch(apiUrl('skuimage=1&code='+encodeURIComponent(sku))).then(function(d){
+    var url=(d&&d.url)?d.url:'';
+    SKU_IMAGE_URLS[sku]=url;
+    // The card may have been closed or swapped for another SKU while the
+    // lookup was in flight.
+    if(!box.parentNode||box.getAttribute('data-sku')!==sku)return;
+    paintSkuPhoto_(box,sku,url,fallbackUrl);
+  }).catch(function(){
+    if(!box.parentNode||box.getAttribute('data-sku')!==sku)return;
+    paintSkuPhoto_(box,sku,'',fallbackUrl);
+  });
+}
 // Fill in real clearance heights per row+level here once measured, e.g. {A:[2.4,2.4,2.4], ...}
 var BAY_HEIGHTS={
   A:[1.9,2.5,2.57],
@@ -3025,10 +3068,11 @@ function showTT(e,loc,sku,v){
   tt.innerHTML=fl(loc)+(palletCount>1?' ('+palletCount+' pallets)':'')+(h?' -- height '+h:' -- height not set yet')+(q!=null?' -- count: '+q:'')+'<br>'+
     sku+'<br>'+v[4]+'<br>'+v[5]+' | '+v[6]+'<br>'+v[7].toFixed(1)+'/day &nbsp; '+Math.round(mp)+'/month'+
     pickFaceTipLine_(sku,loc)+
-    '<a href="'+photoUrl+'" target="_blank" rel="noopener">\ud83d\udcf7 View photo</a>'+
+    skuPhotoBoxHtml(sku,'ttPhotoBox')+
     '<a href="javascript:void(0)" onclick="quickCount(\''+loc+'\',\''+sku+'\')" style="color:#F5D76E">\ud83d\udd22 Change count</a>'+
     '<a href="javascript:void(0)" onclick="quickMove(\''+sku+'\',\''+loc+'\')" style="color:#5DADE2">\ud83d\udd04 Move to new location</a>'+
     '<a href="javascript:void(0)" onclick="deleteThisPallet(\''+loc+'\',\''+sku+'\')" style="color:#FF6B6B">\ud83d\uddd1\ufe0f Delete this pallet</a>';
+  loadSkuPhoto(sku,'ttPhotoBox');
   tt.style.display='block';posTT(e);
   ttSticky=true;ttPinnedLoc=loc;
 }
@@ -3243,7 +3287,7 @@ function showOccInfo(loc,sku,e){
     '<div style="opacity:.7;font-size:11px">'+v[7].toFixed(1)+' picks/day | '+Math.round(mp)+' picks/month</div>'+
     (qty!=null?'<div style="opacity:.7;font-size:11px">Counted: '+qty+'</div>':'')+
     pickFaceTipLine_(sku,loc)+
-    '<a href="'+photoUrl+'" target="_blank" rel="noopener" style="color:#7EC8FF">\ud83d\udcf7 View photo</a>'+
+    skuPhotoBoxHtml(sku,'cardPhotoBox')+
     '<a href="javascript:void(0)" onclick="speakSkuInfo(\''+sku+'\')" style="color:#C39BD3">\ud83d\udd0a Read aloud</a>'+
     '<a href="javascript:void(0)" onclick="showR(\''+sku+'\')" style="color:#8CD98C">\ud83d\udccb View full details</a>'+
     '<a href="javascript:void(0)" onclick="quickCount(\''+loc+'\',\''+sku+'\')" style="color:#F5D76E">\ud83d\udd22 Change count</a>'+
@@ -3251,6 +3295,7 @@ function showOccInfo(loc,sku,e){
     '<a href="javascript:void(0)" onclick="enterMoveModeCard(\''+sku+'\',\''+loc+'\')" style="color:#5DADE2">\ud83d\udd04 Move</a>'+
     '<a href="javascript:void(0)" onclick="deleteThisPallet(\''+loc+'\',\''+sku+'\')" style="color:#FF6B6B">\ud83d\uddd1\ufe0f Delete this pallet</a>'+
     '<a href="javascript:void(0)" onclick="movePlacedToReceived(\''+loc+'\',\''+sku+'\')" style="color:#FF9F9F">\u21a9\ufe0f Move to Received</a>';
+  loadSkuPhoto(sku,'cardPhotoBox');
   tt.style.display='block';posTT(e);
   ttSticky=true;ttPinnedLoc=loc;
 }
@@ -5394,7 +5439,8 @@ function showR(sku){
   var el=document.getElementById('rc');el.className=placed?'':'nf';
   el.innerHTML='<span class="rcc" onclick="cRC()">x</span>'+
     '<div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-start">'+
-    '<div><div class="rl" style="'+(placed?'':'color:#A32D2D;font-size:14px;letter-spacing:1px')+'">'+locStr+'</div>'+mNote+'<div class="rd">'+rowInfo+'</div>'+countHtml+'</div>'+
+    '<div><div class="rl" style="'+(placed?'':'color:#A32D2D;font-size:14px;letter-spacing:1px')+'">'+locStr+'</div>'+mNote+'<div class="rd">'+rowInfo+'</div>'+countHtml+
+    skuPhotoBoxHtml(key,'detailPhotoBox')+'</div>'+
     '<div style="flex:1;min-width:160px">'+
     '<div style="font-size:14px;font-weight:700">'+key+' &nbsp; <a href="'+photoUrl+'" target="_blank" rel="noopener" style="font-size:11px;font-weight:600;color:#2980B9">\ud83d\udcf7 View photo</a></div>'+
     '<div style="font-size:12px;color:#555;margin:2px 0 7px">'+v[4]+'</div>'+
@@ -5422,6 +5468,7 @@ function showR(sku){
   ttSticky=false;tt.style.display='none';
   setTimeout(function(){el.scrollIntoView({behavior:'smooth',block:'start'});},150);
   currentDetailSku=key;
+  loadSkuPhoto(key,'detailPhotoBox');
   fetchUnleashedStock(key);
   var pickFaceCandidateLocs=locs.concat(placed?[]:mixedLocs);
   if(pickFaceCandidateLocs.length){fetchPickFaceInfo(key,pickFaceCandidateLocs);}else{var pfb=document.getElementById('pickFaceBox');if(pfb)pfb.innerHTML='';}
