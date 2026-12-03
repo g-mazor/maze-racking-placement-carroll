@@ -2874,25 +2874,84 @@ function buildProsperplastRows(){
   var body=document.getElementById('ppBody');
   if(!body)return;
   body.innerHTML='';
-  function group(label,rows){
-    var wrap=document.createElement('div');wrap.className='row-pair';
-    var lbl=document.createElement('div');lbl.className='row-pair-label';lbl.textContent=label;
-    wrap.appendChild(lbl);
-    rows.forEach(function(r){buildRow(r,wrap);});
+
+  // Drawn as the room is seen from the doorway, not as the Carroll racking
+  // is drawn. The six rows run left to right across the screen in the order
+  // you walk past them -- I against the left wall, J+K and L+M as the two
+  // back-to-back blocks, N against the right wall -- so the screen matches
+  // what is in front of you. Each row runs away from you down the screen:
+  // bay 1 nearest the door, the three levels side by side within each bay.
+  var strip=document.createElement('div');
+  strip.style.cssText='display:flex;align-items:stretch;gap:0;overflow-x:auto;padding:6px 2px 2px';
+
+  function column(r){
+    var sp=RS[r];
+    var col=document.createElement('div');
+    col.style.cssText='display:flex;flex-direction:column;gap:3px;min-width:96px;flex:1 1 0';
+    var head=document.createElement('div');
+    head.textContent='ROW '+r;
+    head.title=RI[r];
+    head.style.cssText='background:'+RCOL[r]+';color:'+RFCOL[r]+';font-weight:800;font-size:12px;'
+      +'text-align:center;border-radius:4px;padding:3px 0;letter-spacing:1px';
+    col.appendChild(head);
+    var lv=document.createElement('div');
+    lv.style.cssText='display:flex;gap:2px;padding-left:16px;font-size:8px;color:#999;text-align:center';
+    for(var l=1;l<=sp.l;l++){
+      var lc=document.createElement('div');lc.style.cssText='flex:1';lc.textContent='L'+l;lv.appendChild(lc);
+    }
+    col.appendChild(lv);
+    for(var bay=1;bay<=sp.b;bay++){
+      var brow=document.createElement('div');
+      brow.style.cssText='display:flex;gap:2px;align-items:center';
+      var bn=document.createElement('div');
+      bn.textContent=bay;
+      bn.style.cssText='width:14px;flex:0 0 14px;font-size:9px;color:#777;text-align:right;padding-right:2px';
+      brow.appendChild(bn);
+      for(var level=1;level<=sp.l;level++){
+        var loc=r+'-'+String(bay).padStart(2,'0')+'-'+level+'-L';
+        var cell=mkCell(loc);
+        cell.style.flex='1 1 0';
+        cell.style.minWidth='0';
+        brow.appendChild(cell);
+      }
+      col.appendChild(brow);
+    }
+    return col;
+  }
+
+  function block(rows){
+    var wrap=document.createElement('div');
+    wrap.style.cssText='display:flex;gap:4px;flex:'+rows.length+' 1 0;background:#F4F7FB;'
+      +'border:1px solid #D4E0EE;border-radius:6px;padding:4px';
+    rows.forEach(function(r){wrap.appendChild(column(r));});
     return wrap;
   }
+
   function aisle(n){
-    var a=document.createElement('div');a.className='aisle-marker picker';
-    var sp=document.createElement('span');sp.textContent='AISLE '+n+' \u2014 1,880 mm';
-    a.appendChild(sp);return a;
+    var a=document.createElement('div');
+    a.style.cssText='flex:0 0 26px;display:flex;align-items:center;justify-content:center;margin:0 2px';
+    var t=document.createElement('div');
+    t.textContent='AISLE '+n+'  1,880 mm';
+    t.style.cssText='writing-mode:vertical-rl;transform:rotate(180deg);font-size:9px;font-weight:700;'
+      +'color:#5B7CA6;letter-spacing:1px;white-space:nowrap';
+    a.appendChild(t);
+    return a;
   }
-  body.appendChild(group('Row I (single, left wall)',['I']));
-  body.appendChild(aisle(1));
-  body.appendChild(group('Rows J + K (back-to-back)',['J','K']));
-  body.appendChild(aisle(2));
-  body.appendChild(group('Rows L + M (back-to-back)',['L','M']));
-  body.appendChild(aisle(3));
-  body.appendChild(group('Row N (single, right wall)',['N']));
+
+  strip.appendChild(block(['I']));
+  strip.appendChild(aisle(1));
+  strip.appendChild(block(['J','K']));
+  strip.appendChild(aisle(2));
+  strip.appendChild(block(['L','M']));
+  strip.appendChild(aisle(3));
+  strip.appendChild(block(['N']));
+  body.appendChild(strip);
+
+  var foot=document.createElement('div');
+  foot.style.cssText='font-size:10px;color:#888;padding:4px 2px 0';
+  foot.textContent='Seen from the doorway: left wall on the left, right wall on the right. '
+    +'Bay 1 is nearest the door, bay 7 furthest. Room 10 m wide x 14 m long.';
+  body.appendChild(foot);
 }
 
 function renderContainerHeader(){
