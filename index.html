@@ -363,6 +363,12 @@ const DATA={"d": {"M-LISS-HA":["",0,0,"","The GO Hammock - Foldable & Portable",
 
 var GRPC={'COMPOST':'#1D9E75','KETER GROUP':'#2980B9','KETER SHEDS':'#C0561A','GREENHOUSES':'#27AE60','Canopia':'#8E44AD','TANKS':'#BA7517','WATERING':'#1F4E79','LECHUZA':'#7F3F00','PLANTERS':'#374A5C','GARDEN':'#375623','HOME':'#595959','MIXED':'#D63384'};
 var RS={CON1:{b:10,s:2,l:1},CON2:{b:10,s:2,l:1},CON3:{b:10,s:2,l:1},CON4:{b:10,s:2,l:1},CON5:{b:10,s:2,l:1},CON6:{b:10,s:2,l:1},CON7:{b:10,s:2,l:1},CON8:{b:10,s:2,l:1},CON9:{b:10,s:2,l:1},CON10:{b:10,s:2,l:1},CON11:{b:10,s:2,l:1},CON12:{b:10,s:2,l:1},CON13:{b:10,s:2,l:1},CON14:{b:10,s:2,l:1},CON15:{b:10,s:2,l:1},CON16:{b:10,s:2,l:1},CON17:{b:10,s:2,l:1},CON18:{b:10,s:2,l:1},CON19:{b:10,s:2,l:1},CON20:{b:10,s:2,l:1},CON21:{b:10,s:2,l:1},CON22:{b:10,s:2,l:1},CON23:{b:10,s:2,l:1},CON24:{b:10,s:2,l:1},CON25:{b:10,s:2,l:1},CON26:{b:10,s:2,l:1},CON27:{b:10,s:2,l:1},CON28:{b:10,s:2,l:1},CON29:{b:10,s:2,l:1},CON30:{b:10,s:2,l:1},CON31:{b:10,s:2,l:1},CON32:{b:10,s:2,l:1},X:{b:20,s:2,l:5},A:{b:39,s:2,l:3},AA:{b:39,s:2,l:3},AAA:{b:40,s:2,l:5},B:{b:38,s:2,l:3},C:{b:38,s:2,l:3},D:{b:38,s:2,l:4},E:{b:38,s:2,l:3},F:{b:4,s:3,l:4},G:{b:13,s:3,l:4},H:{b:12,s:2,l:3},I:{b:7,s:1,l:3},J:{b:7,s:1,l:3},K:{b:7,s:1,l:3},L:{b:7,s:1,l:3},M:{b:7,s:1,l:3},N:{b:7,s:1,l:3}};
+// The Prosperplast room holds small products on shelving, not pallets, so
+// it is kept out of the headline warehouse counts -- mixing shelf positions
+// into a pallet capacity makes both numbers meaningless. It reports its own
+// occupancy on its own tile instead.
+var PROSPERPLAST_ROWS=['I','J','K','L','M','N'];
+function isProsperplastRow(r){return PROSPERPLAST_ROWS.indexOf(r)>=0;}
 var RCOL={CON1:'#B7791F',CON2:'#B7791F',CON3:'#B7791F',CON4:'#B7791F',CON5:'#B7791F',CON6:'#B7791F',CON7:'#B7791F',CON8:'#B7791F',CON9:'#B7791F',CON10:'#B7791F',CON11:'#B7791F',CON12:'#B7791F',CON13:'#B7791F',CON14:'#B7791F',CON15:'#B7791F',CON16:'#B7791F',CON17:'#B7791F',CON18:'#B7791F',CON19:'#B7791F',CON20:'#B7791F',CON21:'#B7791F',CON22:'#B7791F',CON23:'#B7791F',CON24:'#B7791F',CON25:'#B7791F',CON26:'#B7791F',CON27:'#B7791F',CON28:'#B7791F',CON29:'#B7791F',CON30:'#B7791F',CON31:'#B7791F',CON32:'#B7791F',X:'#8AC640',A:'#8AC640',AA:'#8AC640',AAA:'#8AC640',B:'#8AC640',C:'#8AC640',D:'#8AC640',E:'#8AC640',F:'#8AC640',G:'#8AC640',H:'#8AC640',I:'#2B6CB0',J:'#2B6CB0',K:'#2B6CB0',L:'#2B6CB0',M:'#2B6CB0',N:'#2B6CB0'};
 var RFCOL={CON1:'#FFF',CON2:'#FFF',CON3:'#FFF',CON4:'#FFF',CON5:'#FFF',CON6:'#FFF',CON7:'#FFF',CON8:'#FFF',CON9:'#FFF',CON10:'#FFF',CON11:'#FFF',CON12:'#FFF',CON13:'#FFF',CON14:'#FFF',CON15:'#FFF',CON16:'#FFF',CON17:'#FFF',CON18:'#FFF',CON19:'#FFF',CON20:'#FFF',CON21:'#FFF',CON22:'#FFF',CON23:'#FFF',CON24:'#FFF',CON25:'#FFF',CON26:'#FFF',CON27:'#FFF',CON28:'#FFF',CON29:'#FFF',CON30:'#FFF',CON31:'#FFF',CON32:'#FFF',X:'#111',A:'#111',AA:'#111',AAA:'#111',B:'#111',C:'#111',D:'#111',E:'#111',F:'#111',G:'#111',H:'#111',I:'#FFF',J:'#FFF',K:'#FFF',L:'#FFF',M:'#FFF',N:'#FFF'};
 var RI={CON1:'Container 1 - 20 pallet spaces, 10 per side',CON2:'Container 2 - 20 pallet spaces, 10 per side',CON3:'Container 3 - 20 pallet spaces, 10 per side',CON4:'Container 4 - 20 pallet spaces, 10 per side',CON5:'Container 5 - 20 pallet spaces, 10 per side',CON6:'Container 6 - 20 pallet spaces, 10 per side',CON7:'Container 7 - 20 pallet spaces, 10 per side',CON8:'Container 8 - 20 pallet spaces, 10 per side',CON9:'Container 9 - 20 pallet spaces, 10 per side',CON10:'Container 10 - 20 pallet spaces, 10 per side',CON11:'Container 11 - 20 pallet spaces, 10 per side',CON12:'Container 12 - 20 pallet spaces, 10 per side',CON13:'Container 13 - 20 pallet spaces, 10 per side',CON14:'Container 14 - 20 pallet spaces, 10 per side',CON15:'Container 15 - 20 pallet spaces, 10 per side',CON16:'Container 16 - 20 pallet spaces, 10 per side',CON17:'Container 17 - 20 pallet spaces, 10 per side',CON18:'Container 18 - 20 pallet spaces, 10 per side',CON19:'Container 19 - 20 pallet spaces, 10 per side',CON20:'Container 20 - 20 pallet spaces, 10 per side',CON21:'Container 21 - 20 pallet spaces, 10 per side',CON22:'Container 22 - 20 pallet spaces, 10 per side',CON23:'Container 23 - 20 pallet spaces, 10 per side',CON24:'Container 24 - 20 pallet spaces, 10 per side',CON25:'Container 25 - 20 pallet spaces, 10 per side',CON26:'Container 26 - 20 pallet spaces, 10 per side',CON27:'Container 27 - 20 pallet spaces, 10 per side',CON28:'Container 28 - 20 pallet spaces, 10 per side',CON29:'Container 29 - 20 pallet spaces, 10 per side',CON30:'Container 30 - 20 pallet spaces, 10 per side',CON31:'Container 31 - 20 pallet spaces, 10 per side',CON32:'Container 32 - 20 pallet spaces, 10 per side',X:'Row X - Lower Area, left of AAA (20 bays, 5 levels, 2 pallet spaces per bay)',A:'Row A - Compost (168 SKUs, 39 bays, 3 levels)',AA:'Row AA - double-deep pair behind Row A (39 bays, 3 levels)',AAA:'Row AAA - Lower Area (40 bays, 5 levels, 2 pallet spaces per bay)',B:'Row B - Keter Group (135 SKUs, 38 bays, 4 levels)',C:'Row C - Keter Group (84 SKUs, 38 bays, 4 levels)',D:'Row D - Keter Group (84 SKUs, 38 bays, 4 levels)',E:'Row E - Sheds + Canopia (85 SKUs, 38 bays, 4 levels)',F:'Row F - Empty (4 bays, 3 slots, 4 levels)',G:'Row G - Canopia + Greenhouses (13 bays, 3 slots, 4 levels)',H:'Row H - Storage Boxes (12 bays, 2 slots, 3 levels)',I:'Row I - Prosperplast room (single, left wall) - 7 bays, 3 levels',J:'Row J - Prosperplast room (back-to-back with K) - 7 bays, 3 levels',K:'Row K - Prosperplast room (back-to-back with J) - 7 bays, 3 levels',L:'Row L - Prosperplast room (back-to-back with M) - 7 bays, 3 levels',M:'Row M - Prosperplast room (back-to-back with L) - 7 bays, 3 levels',N:'Row N - Prosperplast room (single, right wall) - 7 bays, 3 levels'};
@@ -2387,8 +2393,8 @@ function buildStats(){
   // were excluded on 30 Sep while still off site, when 720 empty spaces made
   // the warehouse read far emptier than it was; they are now part of the
   // storage estate, so the % covers every pallet space on the map.
-  Object.keys(rStats).forEach(function(r){totalCap+=rStats[r].cap;});
-  Object.keys(LOC).forEach(function(loc){var r=rowOf(loc);if(rStats[r])rStats[r].occ++;totalOcc++;});
+  Object.keys(rStats).forEach(function(r){if(isProsperplastRow(r))return;totalCap+=rStats[r].cap;});
+  Object.keys(LOC).forEach(function(loc){var r=rowOf(loc);if(rStats[r])rStats[r].occ++;if(!isProsperplastRow(r))totalOcc++;});
   // Each mixed pallet's SLOC key (e.g. "MIXED@G-03-1-1") is ONE placeholder
   // identity, but can hold several real SKUs bundled together -- counting
   // it as "1 SKU" badly undercounts rows with several mixed pallets.
@@ -2408,17 +2414,20 @@ function buildStats(){
   Object.keys(SLOC).forEach(function(sku){
     var locs=SLOC[sku];
     if(!locs||!locs.length)return;
+    // A SKU that only lives in the Prosperplast room is not a warehouse SKU
+    // for the headline count -- the room is shelving, kept out of the pallet
+    // figures. It still counts on the room's own tile via noteRowSku.
     if(isMixedSku(sku)){
       locs.forEach(function(l){
         var lr=rowOf(l);
         (MIXED_CONTENTS[l]||[]).forEach(function(e){
           var s=mixedEntrySku(e);
-          if(s){noteRowSku(lr,s);totalDistinctSkus[s]=true;}
+          if(s){noteRowSku(lr,s);if(!isProsperplastRow(lr))totalDistinctSkus[s]=true;}
         });
       });
     } else {
       locs.forEach(function(l){noteRowSku(rowOf(l),sku);});
-      totalDistinctSkus[sku]=true;
+      if(locs.some(function(l){return !isProsperplastRow(rowOf(l));}))totalDistinctSkus[sku]=true;
     }
   });
   Object.keys(perRowSkus).forEach(function(r){
@@ -2823,7 +2832,6 @@ function setConFill(num){
 // shape as everything else -- I-01-1-L reads as I-B1-L1 -- so search,
 // scanning, pick lists and reconciliation need no special handling.
 // ---------------------------------------------------------------------------
-var PROSPERPLAST_ROWS=['I','J','K','L','M','N'];
 
 function prosperplastStats(){
   var cap=0,occ=0;
