@@ -1402,10 +1402,30 @@ async function buildIdx(){
   renderReceivedList();
 }
 
+// Clearing a space has to reconcile whoever is actually standing in it, not
+// whoever an event says should be. Three ways that went wrong and left a SKU
+// listed at a space it had already left -- 27 of them in the log by 8 Dec:
+//   - a move landing on a space another SKU occupied (the add branch cleaned
+//     the previous occupant up, move never did)
+//   - a delete carrying a stale SKU, so LOC was cleared and the wrong SKU's
+//     index was tidied
+//   - a move whose source the SKU no longer held, orphaning the real occupant
+// LOC is the truth: ask it who is there, and drop that one's index entry.
+function vacateLoc_(l){
+  var prev=LOC[l];
+  if(prev&&SLOC[prev]){
+    SLOC[prev]=SLOC[prev].filter(function(x){return x!==l;});
+    if(SLOC[prev].length===0)delete SLOC[prev];
+  }
+  delete LOC[l];delete QTY[l];delete MIXED_CONTENTS[l];delete PALLET_GROUP[l];
+}
+
 function applyC(c,rec){
   if(c.sku!=null)c.sku=String(c.sku);
   if(c.type==='delete'){
-    c.fl.forEach(function(l){delete LOC[l];delete QTY[l];delete MIXED_CONTENTS[l];delete PALLET_GROUP[l];});
+    c.fl.forEach(vacateLoc_);
+    // Also drop them from the SKU the event names, in case it is not the one
+    // that was standing there.
     if(SLOC[c.sku]){
       SLOC[c.sku]=SLOC[c.sku].filter(function(l){return c.fl.indexOf(l)<0;});
       if(SLOC[c.sku].length===0)delete SLOC[c.sku];
@@ -1425,10 +1445,12 @@ function applyC(c,rec){
     // blanking it there too (see the move branch in Code.gs).
     var movedQty=null;
     for(var mqi=0;mqi<c.fl.length;mqi++){if(QTY[c.fl[mqi]]!=null){movedQty=QTY[c.fl[mqi]];break;}}
-    c.fl.forEach(function(l){delete LOC[l];delete QTY[l];delete MIXED_CONTENTS[l];delete PALLET_GROUP[l];});
+    // Count, contents and group id are read above, before anything is cleared.
+    c.fl.forEach(vacateLoc_);
+    c.tl.forEach(vacateLoc_);
     c.tl.forEach(function(l){LOC[l]=c.sku;PALLET_GROUP[l]=movedGroupId;});
     if(movedQty!=null&&c.tl.length===1)QTY[c.tl[0]]=movedQty;
-    var remainingAfterMove=(SLOC[c.sku]||[]).filter(function(l){return c.fl.indexOf(l)<0;});
+    var remainingAfterMove=(SLOC[c.sku]||[]).filter(function(l){return c.fl.indexOf(l)<0&&c.tl.indexOf(l)<0;});
     SLOC[c.sku]=remainingAfterMove.concat(c.tl);
     if(movedMixed&&c.tl.length===1)MIXED_CONTENTS[c.tl[0]]=movedMixed;
   }
@@ -1440,11 +1462,7 @@ function applyC(c,rec){
     // the same bay+level.
     var newGroupId=genId();
     c.tl.forEach(function(l){
-      var prevSku=LOC[l];
-      if(prevSku&&prevSku!==c.sku&&SLOC[prevSku]){
-        SLOC[prevSku]=SLOC[prevSku].filter(function(x){return x!==l;});
-        if(SLOC[prevSku].length===0)delete SLOC[prevSku];
-      }
+      if(LOC[l]!==c.sku)vacateLoc_(l);
       LOC[l]=c.sku;
       PALLET_GROUP[l]=newGroupId;
     });
